@@ -1,0 +1,12 @@
+{
+  "appId": "com.example.smartscheduler",
+  "appName": "Smart Scheduler",
+  "webDir": "dist",
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#3E63DD"
+    }
+  },
+  "android": { "backgroundColor": "#1b1d3a" },
+  "ios": { "backgroundColor": "#1b1d3a", "contentInset": "never" }
+}

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b1d3a" />
+  <title>Smart Scheduler</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="bar">
+      <h1>Smart Scheduler</h1>
+      <button class="icon" id="btn-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+    <div class="hero">
+      <div class="ring" id="ring"></div>
+      <div class="hero-text">
+        <p class="big" id="hero-title">Upload a PDF to begin</p>
+        <p class="sub" id="hero-sub">Deadlines, meetings, appointments and exams become reminders on your phone.</p>
+      </div>
+    </div>
+    <svg id="timeline" class="timeline" aria-label="Timeline of all tasks; filled marks are done" role="img"></svg>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main>
+    <section id="view-today" class="view">
+      <div class="import card">
+        <div>
+          <h2>Import a PDF</h2>
+          <p>Syllabus, project plan, agenda, schedule, bill list: anything with dates. It is read on your phone; nothing is uploaded.</p>
+        </div>
+        <div class="row">
+          <label class="btn primary" for="file">Choose PDF</label>
+          <input type="file" id="file" accept="application/pdf,.pdf" hidden />
+          <button class="btn" id="btn-sample">Try a sample</button>
+        </div>
+        <div id="import-status" class="status" hidden></div>
+      </div>
+      <div id="today-lists"></div>
+    </section>
+
+    <section id="view-schedule" class="view" hidden>
+      <div class="chips" id="filters"></div>
+      <input id="search" class="search" type="search" placeholder="Search tasks" autocomplete="off" />
+      <div id="schedule-list"></div>
+    </section>
+
+    <section id="view-progress" class="view" hidden>
+      <div id="progress-body"></div>
+    </section>
+  </main>
+
+  <button class="fab" id="btn-add" aria-label="Add task">
+    <svg viewBox="0 0 24 24" width="26" height="26" stroke="currentColor" stroke-width="2.4" fill="none"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <nav class="tabs" id="tabs">
+    <button data-view="today" class="on">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</button>
+    <button data-view="schedule">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Schedule</button>
+    <button data-view="progress">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</button>
+  </nav>
+
+  <!-- Review extracted tasks -->
+  <dialog id="dlg-review" class="sheet">
+    <form method="dialog" id="form-review">
+      <header><h2 tabindex="-1" autofocus id="review-title">Review tasks</h2><button class="icon close" value="cancel" aria-label="Close">✕</button></header>
+      <div id="review-week" class="note" hidden>
+        <p>This file schedules by week number. When does week 1 start?</p>
+        <input type="date" id="review-term" />
+      </div>
+      <label class="switch"><input type="checkbox" id="review-study" checked /> <span>Add prep sessions: 7, 3 and 1 days before exams, and 3 days before deadlines</span></label>
+      <label class="switch" id="review-past" hidden><input type="checkbox" id="review-past-box" checked /> <span id="review-past-text"></span></label>
+      <div class="row small"><button type="button" class="link" id="review-all">Select all</button><button type="button" class="link" id="review-none">Select none</button><span id="review-count"></span></div>
+      <ul id="review-list" class="review"></ul>
+      <footer><button class="btn" value="cancel">Cancel</button><button class="btn primary" id="review-add" value="add">Add tasks</button></footer>
+    </form>
+  </dialog>
+
+  <!-- Add / edit task -->
+  <dialog id="dlg-task" class="sheet">
+    <form method="dialog" id="form-task">
+      <header><h2 tabindex="-1" autofocus id="task-title-h">Task</h2><button class="icon close" value="cancel" aria-label="Close">✕</button></header>
+      <label>Title<input name="title" required maxlength="160" /></label>
+      <div class="two">
+        <label>Date<input type="date" name="date" required /></label>
+        <label>Time<input type="time" name="time" /></label>
+      </div>
+      <label>Type<select name="category"></select></label>
+      <label>Notes<textarea name="notes" rows="3"></textarea></label>
+      <footer>
+        <button type="button" class="btn danger" id="task-delete">Delete</button>
+        <button class="btn primary" value="save">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Settings -->
+  <dialog id="dlg-settings" class="sheet">
+    <form method="dialog" id="form-settings">
+      <header><h2 tabindex="-1" autofocus>Settings</h2><button class="icon close" value="cancel" aria-label="Close">✕</button></header>
+      <h3>Notifications</h3>
+      <p class="note" id="perm-line"></p>
+      <div class="row"><button type="button" class="btn" id="btn-perm">Allow notifications</button><button type="button" class="btn" id="btn-test">Send a test</button></div>
+      <div class="row" id="exact-row" hidden><button type="button" class="btn" id="btn-exact">Allow exact alarms</button></div>
+      <label class="switch"><input type="checkbox" name="digest" /> <span>Morning summary of the day's tasks</span></label>
+      <label>Summary time<input type="time" name="digestTime" /></label>
+      <label class="switch"><input type="checkbox" name="quietHours" /> <span>Quiet hours: move reminders out of 10 pm – 7 am</span></label>
+      <h3>When reminders fire</h3>
+      <div id="offsets"></div>
+      <h3>Reading PDFs</h3>
+      <label>Week 1 starts on<input type="date" name="termStart" /></label>
+      <label>Dates like 3/4 mean<select name="order"><option value="MDY">March 4 (US)</option><option value="DMY">3 April</option></select></label>
+      <div class="two">
+        <label>Default time<input type="time" name="defaultTime" /></label>
+        <label>Deadlines due at<input type="time" name="deadlineTime" /></label>
+      </div>
+      <label class="switch"><input type="checkbox" name="prepSessions" /> <span>Suggest prep sessions before exams and deadlines</span></label>
+      <h3>Data</h3>
+      <div class="row"><button type="button" class="btn danger" id="btn-clear">Delete all tasks</button></div>
+      <footer><button class="btn primary" value="save">Save</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-confirm" class="sheet small">
+    <form method="dialog">
+      <p id="confirm-text" tabindex="-1" autofocus style="outline:none"></p>
+      <footer><button class="btn" value="no">Cancel</button><button class="btn danger" value="yes" id="confirm-yes">Delete</button></footer>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

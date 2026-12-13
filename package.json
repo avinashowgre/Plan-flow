@@ -1,0 +1,29 @@
+{
+  "name": "smart-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Upload any PDF with dates and get tasks, native phone reminders and progress tracking.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test test/parser.test.mjs test/reminders.test.mjs",
+    "test:pdf": "node test/run-pdf.mjs resources/sample-plan.pdf",
+    "android": "vite build && npx cap sync android && npx cap open android",
+    "ios": "vite build && npx cap sync ios && npx cap open ios",
+    "sync": "vite build && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.0",
+    "@capacitor/preferences": "^7.0.0",
+    "pdfjs-dist": "3.11.174"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "vite": "^6.0.0"
+  }
+}
