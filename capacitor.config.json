@@ -1,6 +1,6 @@
 {
-  "appId": "com.example.smartscheduler",
-  "appName": "Smart Scheduler",
+  "appId": "com.example.planflow",
+  "appName": "Plan-flow",
   "webDir": "dist",
   "plugins": {
     "LocalNotifications": {

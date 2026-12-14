@@ -1,9 +1,6 @@
 # Plan-flow
 Local-first personal schedule and progress tracker.
 
-(The app currently shows the name **Smart Scheduler**; change `appName` in `capacitor.config.json` and the title in `index.html` to rename it.)
-
-
 A hybrid mobile app for Android and iPhone, built with Capacitor. You pick any PDF with dates in it (a syllabus, project plan, meeting agenda, travel itinerary or bill list), and the app:
 
 1. **Reads the PDF on the phone.** Nothing is uploaded.
@@ -53,7 +50,7 @@ Android 14 and newer turn that permission off by default. The app shows an **All
 Nothing extra is required. iOS asks for notification permission the first time. iOS keeps at most 64 pending notifications per app, so the app always schedules the nearest 60. It tops them back up every time you open the app.
 
 ### App name and ID
-Before you publish to a store, change `appId` (currently `com.example.smartscheduler`) and `appName` in `capacitor.config.json`. Then run `npx cap add` again.
+Before you publish to a store, change `appId` (currently `com.example.planflow`) and `appName` in `capacitor.config.json`. Then run `npx cap add` again.
 
 ## How PDF reading works (`src/parser.js`)
 
