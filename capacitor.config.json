@@ -7,6 +7,6 @@
       "iconColor": "#3E63DD"
     }
   },
-  "android": { "backgroundColor": "#1b1d3a" },
-  "ios": { "backgroundColor": "#1b1d3a", "contentInset": "never" }
+  "android": { "backgroundColor": "#fbf8ff" },
+  "ios": { "backgroundColor": "#fbf8ff", "contentInset": "never" }
 }

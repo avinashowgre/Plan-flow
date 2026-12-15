@@ -49,67 +49,100 @@ function render() {
   if (S.view === 'progress') renderProgress();
 }
 
+// Category glyphs (24px stroke icons)
+const ICONS = {
+  deadline: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  exam: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  meeting: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5M16 5.2a3 3 0 0 1 0 5.6M18 15c2 .6 3 2.2 3 5"/>',
+  event: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  reading: '<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/>',
+  prep: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+  task: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="m8 12 3 3 5-6"/>',
+};
+const icon = (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[c] || ICONS.task}</svg>`;
+
+// Expressive "wavy" progress ring: the done part ripples, the rest is a calm track
+function wavyRing(pct) {
+  const cx = 56, cy = 56, R = 44, amp = 2.6, waves = 9;
+  const end = -90 + 3.6 * pct;
+  let d = '';
+  for (let a = -90; a <= end + 0.01; a += 1) {
+    const rad = (a * Math.PI) / 180, r = R + amp * Math.sin(waves * rad);
+    d += `${d ? 'L' : 'M'}${(cx + r * Math.cos(rad)).toFixed(1)},${(cy + r * Math.sin(rad)).toFixed(1)}`;
+  }
+  const gap = pct > 0 && pct < 100 ? 10 : 0;
+  const c = 2 * Math.PI * R, trackLen = (c * (100 - pct)) / 100 - gap * 2;
+  const track = pct >= 100 ? '' : `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="7" stroke-linecap="round"
+      stroke-dasharray="${Math.max(0, trackLen)} ${c}" transform="rotate(${-90 + 3.6 * pct + (gap / c) * 360} ${cx} ${cy})"/>`;
+  return `<svg viewBox="0 0 112 112" width="112" height="112" aria-label="${pct}% complete">${track}
+    ${pct > 0 ? `<path d="${d}" fill="none" stroke="var(--primary)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+    <text x="56" y="64" text-anchor="middle" font-size="25" font-weight="800" fill="currentColor" letter-spacing="-0.5">${pct}%</text></svg>`;
+}
+
 function renderHeader() {
+  const now = new Date();
+  $('#today-date').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const h = now.getHours();
+  $('#greeting').textContent = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const total = S.tasks.length;
   const done = S.tasks.filter((t) => t.done).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const r = 40, c = 2 * Math.PI * r;
-  $('#ring').innerHTML = `<svg viewBox="0 0 96 96" width="96" height="96" aria-label="${pct}% complete">
-    <circle cx="48" cy="48" r="${r}" fill="none" stroke="rgb(255 255 255 / .14)" stroke-width="9"/>
-    <circle cx="48" cy="48" r="${r}" fill="none" stroke="#5eda9a" stroke-width="9" stroke-linecap="round"
-      stroke-dasharray="${(c * pct) / 100} ${c}" transform="rotate(-90 48 48)"/>
-    <text x="48" y="54" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">${pct}%</text></svg>`;
+  $('#ring').innerHTML = wavyRing(pct);
+  const t0 = todayStr();
+  const late = S.tasks.filter((t) => !t.done && t.date < t0).length;
+  const dueToday = S.tasks.filter((t) => !t.done && t.date === t0).length;
+  $('#n-today').textContent = dueToday;
+  $('#n-overdue').textContent = late;
+  $('#tile-overdue').classList.toggle('hot', late > 0);
+  $('.tile.import').classList.toggle('compact', total > 0);
+  $('.tile.import h2').textContent = total ? 'Add another PDF' : 'Import a PDF';
   if (!total) {
     $('#hero-title').textContent = 'Upload a PDF to begin';
     $('#hero-sub').textContent = 'Deadlines, meetings, appointments and exams become reminders on your phone.';
   } else {
-    $('#hero-title').textContent = `${done} of ${total} tasks done`;
+    $('#hero-title').textContent = `${done} of ${total} done`;
     const next = S.tasks.filter((t) => !t.done).sort(byDue)[0];
-    const late = S.tasks.filter((t) => !t.done && dayDiff(t.date) < 0).length;
     $('#hero-sub').textContent = next
-      ? `${late ? `${late} overdue · ` : ''}Next: ${next.title} — ${relDay(next.date)}${next.time ? ' ' + fmtTime(next.time) : ''}`
+      ? `Next: ${next.title} · ${relDay(next.date)}${next.time ? ' ' + fmtTime(next.time) : ''}`
       : 'All caught up. Nice work.';
   }
   drawTimeline();
 }
 
-// Timeline strip: every task is a mark at its date; finished ones are filled in their colour.
+// Timeline strip: every task is a pill at its date; finished ones are filled in their colour.
 function drawTimeline() {
   const svg = $('#timeline');
-  const W = svg.clientWidth || 360, H = 86, base = 58, pad = 10;
+  const W = svg.clientWidth || 340, H = 78, base = 50, pad = 8;
   const t0 = todayStr();
   const dates = S.tasks.map((t) => t.date).sort();
   let html = '';
   if (!dates.length) {
-    for (let x = pad; x < W - pad; x += 12) html += `<rect x="${x}" y="${base - 10 - ((x * 7) % 23)}" width="5" height="${10 + ((x * 7) % 23)}" rx="2.5" fill="rgb(255 255 255 / .12)"/>`;
+    for (let x = pad; x < W - pad; x += 13) html += `<rect x="${x}" y="${base - 10 - ((x * 7) % 23)}" width="7" height="${10 + ((x * 7) % 23)}" rx="3.5" fill="currentColor" fill-opacity=".12"/>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = html + `<line x1="0" x2="${W}" y1="${base + 2}" y2="${base + 2}" stroke="rgb(255 255 255 / .25)"/>`;
+    svg.innerHTML = html;
     return;
   }
   const lo = dates[0] < t0 ? dates[0] : t0, hi = dates[dates.length - 1] > t0 ? dates[dates.length - 1] : t0;
   const span = Math.max(1, dayDiff(hi) - dayDiff(lo));
   const xOf = (d) => pad + ((dayDiff(d) - dayDiff(lo)) / span) * (W - pad * 2);
-  // Stack marks that land on the same pixel column
   const cols = new Map();
   for (const t of [...S.tasks].sort(byDue)) {
-    const x = Math.round(xOf(t.date) / 9) * 9;
+    const x = Math.round(xOf(t.date) / 10) * 10;
     const n = cols.get(x) || 0; cols.set(x, n + 1);
-    if (n > 3) continue;
+    if (n > 2) continue;
     const late = !t.done && t.date < t0;
-    html += `<rect x="${x - 3.5}" y="${base - 14 - n * 14}" width="7" height="12" rx="3" fill="${late ? 'var(--exam)' : catVar(t.category)}" fill-opacity="${t.done ? 1 : late ? 0.9 : 0.35}"/>`;
+    html += `<rect x="${x - 4}" y="${base - 13 - n * 14}" width="8" height="12" rx="4" fill="${late ? 'var(--error)' : t.done ? catVar(t.category) : 'currentColor'}" fill-opacity="${t.done || late ? 1 : 0.2}"/>`;
   }
-  // Month ticks
   const m = fromYmd(lo); m.setDate(1); m.setMonth(m.getMonth() + 1);
   let lastX = -99;
   while (ymd(m) <= hi) {
     const x = xOf(ymd(m));
-    if (x - lastX > 34) { html += `<line x1="${x}" x2="${x}" y1="${base}" y2="${base + 7}" stroke="rgb(255 255 255 / .35)"/><text x="${x + 3}" y="${base + 20}" font-size="11" fill="rgb(255 255 255 / .55)">${esc(m.toLocaleDateString(undefined, { month: 'short' }))}</text>`; lastX = x; }
+    if (x - lastX > 34) { html += `<text x="${x}" y="${base + 20}" font-size="11.5" font-weight="600" fill="currentColor" fill-opacity=".6">${esc(m.toLocaleDateString(undefined, { month: 'short' }))}</text>`; lastX = x; }
     m.setMonth(m.getMonth() + 1);
   }
   const tx = xOf(t0);
-  html += `<line x1="0" x2="${W}" y1="${base + 2}" y2="${base + 2}" stroke="rgb(255 255 255 / .25)"/>
-    <line x1="${tx}" x2="${tx}" y1="4" y2="${base + 6}" stroke="#5eda9a" stroke-width="2"/>
-    <text x="${Math.min(Math.max(tx, 18), W - 18)}" y="${base + 24}" font-size="11" font-weight="700" fill="#5eda9a" text-anchor="middle">Today</text>`;
+  html += `<rect x="${tx - 1.5}" y="2" width="3" height="${base}" rx="1.5" fill="var(--tertiary)"/>
+    <circle cx="${tx}" cy="4" r="4.5" fill="var(--tertiary)"/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = html;
 }
@@ -128,13 +161,14 @@ function taskRow(t) {
   const d = dayDiff(t.date);
   const late = !t.done && d < 0 ? `<span class="late">${-d} day${d === -1 ? '' : 's'} late</span>` : '';
   return `<li class="task${t.done ? ' done' : ''}" data-id="${esc(t.id)}" style="--c:${catVar(t.category)}">
-    <button class="check" data-act="toggle" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"><span></span></button>
+    <div class="cat" aria-hidden="true">${icon(t.category)}</div>
     <div class="body" data-act="edit"><b>${esc(t.title)}</b>
       <div class="meta"><span class="tag">${esc(CATEGORY_LABEL[t.category] || 'Task')}</span><span>${esc(relDay(t.date))}${t.time ? ' · ' + esc(fmtTime(t.time)) : ''}</span>${late}</div>
-    </div></li>`;
+    </div>
+    <button class="check" data-act="toggle" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"><span></span></button></li>`;
 }
 const group = (title, list, cls = '', right = '') => list.length
-  ? `<div class="group ${cls}"><h3><span>${esc(title)}</span><span>${right || list.length}</span></h3><ul class="tasks">${list.map(taskRow).join('')}</ul></div>` : '';
+  ? `<div class="group ${cls}"><h3><span>${esc(title)}</span><span class="pill">${esc(right || list.length)}</span></h3><ul class="tasks">${list.map(taskRow).join('')}</ul></div>` : '';
 
 function renderToday() {
   const open = S.tasks.filter((t) => !t.done).sort(byDue);
@@ -154,10 +188,9 @@ function renderToday() {
 }
 
 function renderSchedule() {
-  const chips = [['open', 'Open'], ['done', 'Done'], ['all', 'All']].map(([k, l]) => `<button class="chip${S.filter === k ? ' on' : ''}" data-filter="${k}">${l}</button>`).join('')
-    + `<button class="chip${S.cat === 'all' ? ' on' : ''}" data-cat="all">All types</button>`
-    + CATEGORIES.map((c) => `<button class="chip${S.cat === c ? ' on' : ''}" data-cat="${c}" style="--c:${catVar(c)}"><i></i>${CATEGORY_LABEL[c]}</button>`).join('');
-  $('#filters').innerHTML = chips;
+  $('#seg').innerHTML = [['open', 'Open'], ['done', 'Done'], ['all', 'All']].map(([k, l]) => `<button class="${S.filter === k ? 'on' : ''}" data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('');
+  $('#filters').innerHTML = `<button class="chip${S.cat === 'all' ? ' on' : ''}" data-cat="all">All types</button>`
+    + CATEGORIES.map((c) => `<button class="chip${S.cat === c ? ' on' : ''}" data-cat="${c}" style="--c:${catVar(c)}">${icon(c)}${CATEGORY_LABEL[c]}</button>`).join('');
   const q = S.q.trim().toLowerCase();
   const list = S.tasks
     .filter((t) => S.filter === 'all' || (S.filter === 'done' ? t.done : !t.done))
@@ -177,7 +210,7 @@ function renderSchedule() {
 
 function bar(label, done, total, color) {
   const pct = total ? Math.round((done / total) * 100) : 0;
-  return `<div class="barrow" style="--c:${color}"><div class="lbl"><span>${esc(label)}</span><span>${done}/${total} · ${pct}%</span></div><div class="track"><i style="width:${pct}%"></i></div></div>`;
+  return `<div class="barrow" style="--c:${color}"><div class="lbl"><span>${esc(label)}</span><span>${done}/${total} · ${pct}%</span></div><div class="track${pct >= 100 ? ' full' : ''}">${pct > 0 ? `<i style="width:${pct >= 100 ? '100%' : `calc(${pct}% - 4px)`}"></i>` : ''}</div></div>`;
 }
 
 function renderProgress() {
@@ -185,7 +218,7 @@ function renderProgress() {
   if (!T.length) { $('#progress-body').innerHTML = `<p class="empty">Progress shows up here once you have tasks.</p>`; return; }
   const done = T.filter((t) => t.done).length;
   const overdue = T.filter((t) => !t.done && dayDiff(t.date) < 0).length;
-  let html = `<div class="stats"><div class="stat"><b>${done}</b><span>done</span></div><div class="stat"><b>${T.length - done}</b><span>to go</span></div><div class="stat"><b style="color:${overdue ? 'var(--exam)' : 'inherit'}">${overdue}</b><span>overdue</span></div></div>`;
+  let html = `<div class="stats"><div class="stat"><b>${done}</b><span>done</span></div><div class="stat"><b>${T.length - done}</b><span>to go</span></div><div class="stat${overdue ? ' hot' : ''}"><b>${overdue}</b><span>overdue</span></div></div>`;
 
   // Weekly completion across the term (up to 16 weeks, kept around the current week)
   const w0 = mondayOf(todayStr());
@@ -196,17 +229,17 @@ function renderProgress() {
   if (weeks.length > 16) { const i = Math.max(0, Math.min(weeks.indexOf(w0) - 4, weeks.length - 16)); weeks = weeks.slice(i, i + 16); }
   const counts = weeks.map((w) => { const ts = T.filter((t) => mondayOf(t.date) === w); return [ts.filter((t) => t.done).length, ts.length]; });
   const max = Math.max(1, ...counts.map((c) => c[1]));
-  html += `<h2 class="sec">Week by week</h2><div class="weeks" aria-label="Tasks done per week">${counts.map(([d, n], i) =>
+  html += `<div class="card"><h2 class="sec">Week by week</h2><div class="weeks" aria-label="Tasks done per week">${counts.map(([d, n], i) =>
     `<div class="${weeks[i] === w0 ? 'now' : ''}" style="height:${Math.max(4, (n / max) * 100)}%" title="${d}/${n}"><i style="height:${n ? (d / n) * 100 : 0}%"></i></div>`).join('')}</div>
-    <div class="wlabels">${weeks.map((w, i) => `<span>${w === w0 ? 'Now' : weeks.length > 9 && (i % 2 || Math.abs(weeks.indexOf(w0) - i) === 1) ? '' : esc(fmtDate(w, { month: 'numeric', day: 'numeric' }))}</span>`).join('')}</div>`;
+    <div class="wlabels">${weeks.map((w, i) => `<span>${w === w0 ? 'Now' : weeks.length > 9 && (i % 2 || Math.abs(weeks.indexOf(w0) - i) === 1) ? '' : esc(fmtDate(w, { month: 'numeric', day: 'numeric' }))}</span>`).join('')}</div></div>`;
 
-  html += `<h2 class="sec">By type</h2><div class="bars">${CATEGORIES.map((c) => { const ts = T.filter((t) => t.category === c); return ts.length ? bar(CATEGORY_LABEL[c], ts.filter((t) => t.done).length, ts.length, catVar(c)) : ''; }).join('')}</div>`;
+  html += `<div class="card"><h2 class="sec">By type</h2><div class="bars">${CATEGORIES.map((c) => { const ts = T.filter((t) => t.category === c); return ts.length ? bar(CATEGORY_LABEL[c], ts.filter((t) => t.done).length, ts.length, catVar(c)) : ''; }).join('')}</div></div>`;
 
   const sources = [...new Set(T.map((t) => t.source || 'Added by hand'))];
-  html += `<h2 class="sec">By document</h2><div class="bars">${sources.map((s) => {
+  html += `<div class="card"><h2 class="sec">By document</h2><div class="bars">${sources.map((s) => {
     const ts = T.filter((t) => (t.source || 'Added by hand') === s);
-    return bar(s, ts.filter((t) => t.done).length, ts.length, 'var(--accent)') + `<div><button class="link" data-remove-source="${esc(s)}">Remove tasks from ${esc(s)}</button></div>`;
-  }).join('')}</div>`;
+    return bar(s, ts.filter((t) => t.done).length, ts.length, 'var(--primary)') + `<div><button class="link" data-remove-source="${esc(s)}">Remove tasks from ${esc(s)}</button></div>`;
+  }).join('')}</div></div>`;
   $('#progress-body').innerHTML = html;
 }
 
@@ -448,6 +481,11 @@ function setView(v) {
       }
     }
   });
+  const jump = (sel) => { const el = document.querySelector(sel); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  for (const [id, sel] of [['#tile-today', '#today-lists .group:not(.overdue)'], ['#tile-overdue', '#today-lists .group.overdue']]) {
+    $(id).addEventListener('click', () => jump(sel));
+    $(id).addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), jump(sel)));
+  }
   $('#search').addEventListener('input', (e) => { S.q = e.target.value; renderSchedule(); });
   $('#file').addEventListener('change', (e) => importFile(e.target.files[0]));
   $('#btn-sample').addEventListener('click', () => openReview(sampleLines(), 'Sample plan'));
