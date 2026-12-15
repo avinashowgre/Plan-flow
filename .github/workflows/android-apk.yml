@@ -41,6 +41,12 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Security audit (app dependencies)
+        run: npm audit --omit=dev --audit-level=moderate
+
+      - name: Security audit (build tools, report only)
+        run: npm audit --include=dev || true
+
       - name: Build web app
         run: npm run build
 
