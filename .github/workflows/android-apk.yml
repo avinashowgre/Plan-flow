@@ -68,7 +68,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: plan-flow-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
@@ -107,7 +107,7 @@ jobs:
 
       - name: Upload release APK
         if: steps.signing.outputs.available == 'true' && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: plan-flow-release-apk
           path: plan-flow-release.apk
