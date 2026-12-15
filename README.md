@@ -33,6 +33,36 @@ npm run ios              # builds, syncs, opens Xcode → pick your phone → Ru
 
 After you change anything in `src/`, run `npm run sync` and rebuild from Android Studio or Xcode.
 
+## Get the APK from GitHub (no Android Studio needed)
+
+Every push to `main` builds the app on GitHub (see `.github/workflows/android-apk.yml`). To get it:
+
+1. Open the repo's **Actions** tab and click the latest **Build Android APK** run.
+2. Under **Artifacts**, download **plan-flow-debug-apk** and unzip it to get `app-debug.apk`.
+3. Copy it to your phone and open it. Android asks you to allow installs from that source the first time.
+
+To rebuild without pushing, use **Actions → Build Android APK → Run workflow**. If you push a tag such as `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`), the APK is also attached to a GitHub Release.
+
+### Optional: signed release APK
+
+The debug APK is fine for your own phone. To share the app, or to keep updating it over time, add a signing key once:
+
+```bash
+keytool -genkey -v -keystore planflow.keystore -alias planflow -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 planflow.keystore > keystore.txt     # macOS: base64 -i planflow.keystore -o keystore.txt
+```
+
+Then go to **Settings → Secrets and variables → Actions → New repository secret** and add four secrets:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the contents of `keystore.txt` |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password you chose |
+| `ANDROID_KEY_ALIAS` | `planflow` (or the alias you used) |
+| `ANDROID_KEY_PASSWORD` | the key password (often the same as the keystore password) |
+
+After that, each run also produces **plan-flow-release-apk**. Keep `planflow.keystore` and its passwords somewhere safe and never commit them: every future update must be signed with the same key.
+
 ## One-time native setup
 
 ### Android: exact reminder times
