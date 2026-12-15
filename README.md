@@ -7,7 +7,18 @@ A hybrid mobile app for Android and iPhone, built with Capacitor. You pick any P
 2. **Finds the dated items** (deadlines, meetings, appointments, events, exams, readings, tasks) and lets you review them before adding.
 3. **Adds prep sessions** 7, 3 and 1 days before each exam (3 and 1 days before a quiz), and a "start working on it" reminder 3 days before work deadlines like reports and proposals.
 4. **Schedules native notifications.** These arrive even when the app is closed, and each has **Mark done** and **Snooze 1 hour** buttons.
-5. **Tracks progress** with a timeline strip in the header (one mark per task, filled when done, with a Today marker), plus breakdowns by week, by type and by document.
+5. **Tracks progress** with a wavy progress ring and a timeline of every task (filled when done, with a Today marker), plus breakdowns by week, by type and by document.
+
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/today.png" width="200" alt="Today screen">
+  <img src="docs/screenshots/schedule.png" width="200" alt="Schedule screen">
+  <img src="docs/screenshots/progress.png" width="200" alt="Progress screen">
+  <img src="docs/screenshots/today-dark.png" width="200" alt="Today screen in dark mode">
+</p>
+
+The UI follows **Material 3 Expressive**, Google's current Android design language. It uses tonal color surfaces, a bento-style Today screen with a wavy progress ring, rounded shapes for each task type, a floating toolbar, and springy motion. [All screens](docs/screenshots/overview.png) · [Before / after](docs/screenshots/before-after.png)
 
 ## What you need
 
