@@ -48,3 +48,22 @@ test('prep sessions before exams and deadlines', () => {
   assert.deepEqual(s.map((t) => t.date), ['2027-03-03', '2027-03-07', '2027-03-09', '2027-03-17', '2027-03-19', '2027-03-22']);
   assert.equal(s[5].title, 'Start working on Tax return');
 });
+
+test('notes column, wrapped times and year rollover in a dated table', () => {
+  const lines = [
+    'Baby schedule for a baby born December 1, 2026, written as a long intro paragraph that mentions a date.',
+    'Date | Item | Notes',
+    'Dec 16 | Pediatrician appointment: 2-week checkup 10:00 am | Bring feeding log',
+    'Dec 29 | Lactation consultant call | Video call',
+    'Feb 2 | Pediatrician appointment: 2-month checkup and vaccines',
+    '9:00 am',
+    'Dec 1 | First birthday party 3:00 pm | Book the venue by Oct 15',
+  ];
+  const r = extractTasks(lines, { today: '2026-12-15' });
+  assert.deepEqual(r.tasks.map((t) => [t.date, t.time, t.title, t.notes]), [
+    ['2026-12-16', '10:00', 'Pediatrician appointment: 2-week checkup', 'Bring feeding log'],
+    ['2026-12-29', '', 'Lactation consultant call', 'Video call'],
+    ['2027-02-02', '09:00', 'Pediatrician appointment: 2-month checkup and vaccines', ''],
+    ['2027-12-01', '15:00', 'First birthday party', 'Book the venue by Oct 15'],
+  ]);
+});

@@ -19,7 +19,8 @@ const RE = {
 
 const WEEKDAY_INDEX = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
 
-const HEADER_WORD = /^(date|dates|day|days|week|wk|time|when|what|where|location|topic|topics|item|items|task|tasks|event|events|meeting|meetings|reading|readings|assignment|assignments|deadline|deadlines|due|notes?|description|details|owner|status|session|module|unit|activity|activities|schedule|agenda|tbd|tba|n\/a|-+)$/i;
+const NOTE_HEADER = /^(notes?|comments?|details|location|where|remarks|description|info)$/i;
+const HEADER_WORD = /^(item|items|date|dates|day|days|week|wk|time|when|what|where|location|topic|topics|item|items|task|tasks|event|events|meeting|meetings|reading|readings|assignment|assignments|deadline|deadlines|due|notes?|description|details|owner|status|session|module|unit|activity|activities|schedule|agenda|tbd|tba|n\/a|-+)$/i;
 
 export const CATEGORIES = ['deadline', 'exam', 'meeting', 'event', 'reading', 'prep', 'task'];
 
@@ -27,8 +28,8 @@ const CAT_RE = {
   exam: /\b(exams?|midterm|mid-term|final exam|finals|quiz|test|assessment|certification|board exam)\b/i,
   dueish: /\b(due|deadline|submit|submission|hand in|turn in|expires?|expiry|renew|renewal|pay|payment|bill|invoice|file by|filing|apply by|application|rsvp)\b/i,
   deadline: /\b(assignment|homework|hw\s?\d*|problem set|report|essay|paper|proposal|draft|tax(es)?|return|form|paperwork|registration)\b/i,
-  meeting: /\b(meeting|call|sync|stand-?up|1:1|one-on-one|interview|zoom|teams|webinar|conference|workshop|class|lecture|seminar|session|training|lab|tutorial|office hours)\b/i,
-  event: /\b(event|appointment|appt|doctor|dentist|clinic|checkup|check-up|party|birthday|anniversary|wedding|launch|trip|flight|travel|holiday|vacation|ceremony|concert|game|match|visit|check-?in|reservation|deliver(y|ies)|pickup|pick-up|move|moving)\b/i,
+  meeting: /\b(meeting|call|sync|stand-?up|1:1|one-on-one|interview|zoom|teams|webinar|conference|workshop|class|lecture|seminar|training|lab|tutorial|office hours)\b/i,
+  event: /\b(event|appointment|appt|doctor|dentist|clinic|checkup|check-up|party|birthday|anniversary|wedding|launch|trip|flight|travel|holiday|vacation|ceremony|concert|game|match|visit|check-?in|reservation|deliver(y|ies)|pickup|pick-up|move|moving|tour|photo|photoshoot|shoot)\b/i,
   reading: /\b(?:(?:read|reading|readings|chapter|chapters|pages?|article|textbook|book)\b|(?:ch|chap|pp)\.)/i,
   prep: /\b(review|study|prepare|prep|practice|rehearse|revision|revise)\b/i,
 };
@@ -55,9 +56,9 @@ const monthIndex = (name) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
 export function findDate(text, { ref, order = 'MDY' }) {
   const hits = [];
   let m;
-  if ((m = RE.iso.exec(text))) hits.push({ i: m.index, s: m[0], date: validDate(+m[1], +m[2], +m[3]) });
-  if ((m = RE.monthDay.exec(text))) { const mo = monthIndex(m[1]); const y = m[3] ? +m[3] : inferYear(mo, +m[2], ref); hits.push({ i: m.index, s: m[0], date: validDate(y, mo, +m[2]) }); }
-  if ((m = RE.dayMonth.exec(text))) { const mo = monthIndex(m[2]); const y = m[3] ? +m[3] : inferYear(mo, +m[1], ref); hits.push({ i: m.index, s: m[0], date: validDate(y, mo, +m[1]) }); }
+  if ((m = RE.iso.exec(text))) hits.push({ i: m.index, s: m[0], date: validDate(+m[1], +m[2], +m[3]), inf: false });
+  if ((m = RE.monthDay.exec(text))) { const mo = monthIndex(m[1]); const y = m[3] ? +m[3] : inferYear(mo, +m[2], ref); hits.push({ i: m.index, s: m[0], date: validDate(y, mo, +m[2]), inf: !m[3] }); }
+  if ((m = RE.dayMonth.exec(text))) { const mo = monthIndex(m[2]); const y = m[3] ? +m[3] : inferYear(mo, +m[1], ref); hits.push({ i: m.index, s: m[0], date: validDate(y, mo, +m[1]), inf: !m[3] }); }
   if ((m = RE.numeric.exec(text))) {
     const a = +m[1], b = +m[2];
     const [mo, d] = order === 'DMY' ? [b, a] : [a, b];
@@ -66,10 +67,10 @@ export function findDate(text, { ref, order = 'MDY' }) {
     if (y === null) y = inferYear(mo, d, ref);
     // A bare "3/4" with no year is only trusted if it is a plausible date and not part of "pp. 3/4"
     const date = validDate(y, mo, d);
-    if (date) hits.push({ i: m.index, s: m[0], date });
+    if (date) hits.push({ i: m.index, s: m[0], date, inf: !m[3] });
   }
   const ok = hits.filter((h) => h.date).sort((a, b) => a.i - b.i);
-  return ok.length ? { date: ok[0].date, match: ok[0].s, index: ok[0].i } : null;
+  return ok.length ? { date: ok[0].date, match: ok[0].s, index: ok[0].i, inferred: ok[0].inf } : null;
 }
 
 export function findTime(text) {
@@ -133,7 +134,8 @@ export const newId = () => `t${Date.now().toString(36)}${(idCounter++).toString(
 export function extractTasks(lines, opts) {
   const { termStart, today, order = 'MDY', source = 'PDF' } = opts;
   const ref = termStart || today;
-  const ctx = { date: null, weekStart: null, heading: false };
+  const ctx = { date: null, weekStart: null, heading: false, lastDate: null, noteCols: null, cols: 0 };
+  let lastRow = [];
   let usedWeeks = false;
   const out = [];
   const seen = new Set();
@@ -156,6 +158,13 @@ export function extractTasks(lines, opts) {
     }
 
     const found = findDate(line, { ref, order });
+    // Year-less dates in a chronological list: a big jump backwards means the list crossed into the next year
+    if (found && found.inferred && ctx.lastDate && found.date < addDays(ctx.lastDate, -60)) {
+      const [y, mo, d] = found.date.split('-').map(Number);
+      found.date = validDate(y + 1, mo, d) || found.date;
+    }
+    // Prose that merely mentions a date (intro paragraphs, policies) is not a schedule row
+    if (found && !/\|/.test(line) && line.length > 90 && found.index > 15) continue;
     const wd = RE.weekday.exec(line);
     let lineDate = null;
     if (found) lineDate = found.date;
@@ -165,16 +174,36 @@ export function extractTasks(lines, opts) {
     const rawCells = rest.split(/\s*\|\s*|\t+/);
     const lineTime = findTime(rest);
 
+    // Table header row: remember which columns hold notes ("Notes", "Location", …)
+    const cleaned = rawCells.map((c) => cleanTitle(c));
+    if (!found && cleaned.filter((c) => c && HEADER_WORD.test(c)).length >= 2 && cleaned.every((c) => !c || HEADER_WORD.test(c) || NOTE_HEADER.test(c))) {
+      ctx.noteCols = new Set(cleaned.map((c, i) => (NOTE_HEADER.test(c) ? i : -1)).filter((i) => i >= 0));
+      ctx.cols = cleaned.length;
+      continue;
+    }
+
+    // A wrapped table row can push its time onto the next line on its own ("9:00 am")
+    if (!found && !wk && lineTime && letters(rest.replace(lineTime.match, '')) < 3) {
+      for (const t of lastRow) if (!t.time) t.time = lineTime.time;
+      continue;
+    }
+
     const cells = [];
-    for (const rc of rawCells) {
+    const inTable = ctx.noteCols && rawCells.length === ctx.cols;
+    rawCells.forEach((rc, i) => {
+      if (inTable && ctx.noteCols.has(i)) { const n = cleanTitle(rc); if (n) cells.push({ title: n, time: '', note: true }); return; }
       const ct = findTime(rc);
       const title = cleanTitle(ct ? rc.replace(ct.match, ' ') : rc);
-      if (!title || (letters(title) < 3 && !CAT_RE.reading.test(title)) || HEADER_WORD.test(title) || /^(page \d+|\d+)$/i.test(title)) continue;
+      if (!title || (letters(title) < 3 && !CAT_RE.reading.test(title)) || HEADER_WORD.test(title) || /^(page \d+|\d+)$/i.test(title)) return;
       cells.push({ title, time: ct ? ct.time : '' });
-    }
+    });
+    const noteCells = cells.filter((c) => c.note);
+    for (const c of noteCells) cells.splice(cells.indexOf(c), 1);
     if (cells.length === 1 && !cells[0].time && lineTime) cells[0].time = lineTime.time;
 
     if (lineDate) {
+      lastRow = [];
+      if (found) ctx.lastDate = lineDate;
       ctx.date = lineDate;
       ctx.heading = cells.length === 0; // a bare date acts as a heading for the lines under it
     } else if (wk) {
@@ -190,7 +219,7 @@ export function extractTasks(lines, opts) {
     const typed = cells.map((c) => ({ ...c, kw: hasTaskKeyword(c.title) }));
     let items = typed.filter((c) => c.kw);
     if (!items.length) items = [typed[0]];
-    const notes = typed.filter((c) => !items.includes(c)).map((c) => c.title).join(' · ');
+    const notes = [...typed.filter((c) => !items.includes(c)), ...noteCells].map((c) => c.title).join(' · ');
 
     items.forEach((cell, n) => {
       const category = categorize(cell.title);
@@ -200,7 +229,9 @@ export function extractTasks(lines, opts) {
       const key = `${date}|${title.toLowerCase()}`;
       if (seen.has(key)) return;
       seen.add(key);
-      out.push({ id: newId(), title, date, time: cell.time || (items.length === 1 && lineTime ? lineTime.time : ''), category, source, done: false, notes: n === 0 ? notes : '', auto: false });
+      const task = { id: newId(), title, date, time: cell.time || (items.length === 1 && lineTime ? lineTime.time : ''), category, source, done: false, notes: n === 0 ? notes : '', auto: false };
+      out.push(task);
+      lastRow.push(task);
     });
   }
   out.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -215,7 +246,7 @@ export function prepSessions(tasks, existing = []) {
     let steps = [];
     const name = t.title.replace(/\s+(is\s+)?due$/i, '');
     if (t.category === 'exam') steps = /\bquiz\b/i.test(t.title) ? [[3, 'Practice for'], [1, 'Final prep for']] : [[7, 'Start preparing for'], [3, 'Practice for'], [1, 'Final prep for']];
-    else if (t.category === 'deadline' && /\b(report|proposal|assignment|essay|paper|homework|draft|project|presentation|thesis|tax(es)?|application|deck|plan)\b/i.test(t.title)) steps = [[3, 'Start working on']];
+    else if (t.category === 'deadline' && !/^(mail|send|pay|submit|order|renew|book|call|email|post|drop off|return|sign)\b/i.test(t.title) && /\b(report|proposal|assignment|essay|paper|homework|draft|project|presentation|thesis|tax(es)?|application|deck|plan)\b/i.test(t.title)) steps = [[3, 'Start working on']];
     for (const [days, label] of steps) {
       const date = addDays(t.date, -days);
       const title = `${label} ${name}`;
